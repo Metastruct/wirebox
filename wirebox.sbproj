@@ -1,15 +1,23 @@
 {
   "Title": "Wirebox",
   "Type": "addon",
-  "Org": "wiremod",
-  "Ident": "wireboxaddon",
-  "Tags": "sandbox spawnmenu wirebox runtime",
+  "Org": "metastruct",
+  "OrgTitle": null,
+  "Ident": "wirebox",
   "Schema": 1,
-  "HasAssets": true,
-  "AssetsPath": "",
-  "Resources": "/config/*.spawnlist\n/Assets/entity/*.png",
-  "MenuResources": null,
+  "IncludeSourceFiles": false,
+  "Resources": "*.csx\n*.sent\n*.spawn\n/entity/wirebox/*.png\n/models/wirebox/*\n/materials/wirebox/*",
+  "PublishUsedAssetsOnly": false,
   "PackageReferences": [],
   "EditorReferences": null,
-  "Metadata": {}
+  "Mounts": null,
+  "IsStandaloneOnly": false,
+  "AI": {
+    "EnableMcpCommunication": true
+  },
+  "Metadata": {
+    "_ParentPackageNote": "Swap ParentPackage between 'metastruct.sqbox' (Meta Construct) and 'facepunch.sandbox' (vanilla Sandbox).",
+    "_ParentPackage_Sandbox": "facepunch.sandbox",
+    "ParentPackage": "metastruct.sqbox"
+  }
 }

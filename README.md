@@ -40,15 +40,6 @@ weight, Forcer controls, device lengths, Weight, Camera and Camera Screen.
 Gate A and B appear only when present. Gate Out sends numbers, booleans as
 0 or 1, and vector lengths. Native signals are sampled on physics ticks.
 
-### Local regression check
-
-In a solo play session, run `Tests/WireSmoke.cs` as a method body through the
-editor's `run_csharp` tool (`path` takes an absolute filename). It exercises
-every gate, checks reconnection and defaults, and sends native signals from a
-button through an Add gate to a Forcer. Expect `Failures: []`. The test removes
-its temporary objects. Restart play after script edits if Breen reports stale
-callbacks.
-
 ## Original SandboxPlus fork (historical)
 
 Broken while we migrate from 2023's Entity system to the new Scene system, and adapt to the removal of what little official addon support existed before.

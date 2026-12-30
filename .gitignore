@@ -14,6 +14,9 @@ obj/
 /wirelib/Properties/
 /wirelib/Code/Properties/
 
+# Local tests
+/Tests/
+
 # Compiled assets and scene data. Keep .vmdl_c.png picker thumbnails.
 *.generated.*
 *.*_c

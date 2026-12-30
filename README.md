@@ -1,6 +1,42 @@
 # Wiremod for S&box
 
-## Current status
+## Meta Construct addon
+
+Open `wirebox.sbproj` in the s&box editor. This checkout uses scripts under
+`Assets/wirebox` and the parent game's toolgun and signal system. The SandboxPlus
+installation instructions below describe the original fork only.
+
+### Wiring
+
+- **Context menu:** connect a Wire Button's **Pressed** output to **A** and **B**
+  on an Add gate. Connect **Out** to a Digital Screen's **Value**. Pressing the
+  button should display `2`, and releasing it should display `0`.
+- **Wiring tool:** select the destination input first, then the source output.
+  Scroll or right-click to cycle ports. Reload cancels a selection or disconnects
+  the highlighted input. Use this tool for the full gate port list, vectors,
+  entity references and text. Avoid driving an input from both systems.
+- **Tool Menu** (default middle mouse) switches from Wiring to Wire Gates.
+  Hold **Run** while pressing it for Wire Debugger. Press Tool Menu in either
+  tool to return to Wiring.
+- **Wire Gates:** primary fire on an existing gate changes its type, keeping
+  matching Wirebox inputs. Hold Run to place a new gate instead. Use a Constant
+  to increment its value, or hold Run while using it to decrement.
+
+Native signals also expose Ranger distance, Speedometer speed, Weight Scale
+weight, Forcer controls, device lengths, and Weight.
+Gate A and B appear only when present. Gate Out sends numbers, booleans as
+0 or 1, and vector lengths. Native signals are sampled on physics ticks.
+
+### Local regression check
+
+In a solo play session, run `Tests/WireSmoke.cs` as a method body through the
+editor's `run_csharp` tool (`path` takes an absolute filename). It exercises
+every gate, checks reconnection and defaults, and sends native signals from a
+button through an Add gate to a Forcer. Expect `Failures: []`. The test removes
+its temporary objects. Restart play after script edits if Breen reports stale
+callbacks.
+
+## Original SandboxPlus fork (historical)
 
 Broken while we migrate from 2023's Entity system to the new Scene system, and adapt to the removal of what little official addon support existed before.
 

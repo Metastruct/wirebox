@@ -1,0 +1,115 @@
+// sbox-cli --call run_csharp method body. Run in a local, single-player play copy.
+if ( !Game.IsPlaying || !Networking.IsHost || Connection.All.Count() > 1 )
+	throw new InvalidOperationException( "Start a solo play session first." );
+
+var objects = new List<GameObject>();
+var failures = new List<string>();
+var prefix = $"wire-test-{Guid.NewGuid():N}-";
+string ObjectCode( string name )
+{
+	var go = new GameObject( true, prefix + name );
+	objects.Add( go );
+	return $"Game.ActiveScene.GetAllObjects(true).First(o => o.Name == \"{go.Name}\")";
+}
+
+string Run( string code ) => Game.Scripting.Run<string>( code );
+void Check( string name, string code )
+{
+	try
+	{
+		var result = Run( code );
+		if ( result != "ok" ) failures.Add( $"{name}: {result}" );
+	}
+	catch ( Exception e ) { failures.Add( $"{name}: {e.Message}" ); }
+}
+
+try
+{
+	var gates = Run( "return string.Join(\",\", WireGateComponent.GetGates().Values.SelectMany(v => v));" ).Split( ',' );
+	foreach ( var name in gates )
+	{
+		Check( name, $$"""
+			var go = {{ObjectCode( name )}};
+			go.Enabled = false;
+			var gate = go.AddComponent<WireGateComponent>();
+			gate.GateType = "{{name}}";
+			go.Enabled = true;
+			var node = go.GetComponent<WireNode>();
+			foreach ( var port in node.inputs.Values )
+			{
+				if ( port.type == "gameobject" ) node.TriggerInput( port.inputName, go );
+				else if ( port.type == "bool" ) node.TriggerInput( port.inputName, true );
+				else node.TriggerInput( port.inputName, 1f );
+			}
+			return node.GetOutput( "Out" ) == null ? "missing output" : "ok";
+			""" );
+	}
+
+	var setup = $$"""
+		var source = {{ObjectCode( "source" )}}.AddComponent<WireNode>();
+		source.RegisterOutput( "Out", "float" );
+		var gate = {{ObjectCode( "gate" )}}.AddComponent<WireGateComponent>();
+		var node = gate.GameObject.GetComponent<WireNode>();
+		""";
+	Check( "rewire", setup + """
+
+		source.WireConnect( node.GameObject, "Out", "A" );
+		for ( int i = 1; i <= 8; i++ ) source.TriggerOutput( "Out", i );
+		if ( WireInput.Number( node.GetOutput( "Out" ).value ) != 8f ) return "lost change";
+		gate.UpdateGate( "Multiply" );
+		if ( source.GetOutput( "Out" ).connected.Count != 1 ) return "duplicate subscription";
+		if ( WireInput.Number( node.GetOutput( "Out" ).value ) != 8f ) return "lost input";
+		node.DisconnectInput( "A", true );
+		if ( source.GetOutput( "Out" ).connected.Count != 0 ) return "leaked subscription";
+		gate.UpdateGate( "Smoother" );
+		source.WireConnect( node.GameObject, "Out", "Rate" );
+		node.DisconnectInput( "Rate", true );
+		return node.GetInput( "Rate" ).AsFloat() == 1f ? "ok" : "lost default";
+		""" );
+
+	Check( "re-enable", $$"""
+		var source = {{ObjectCode( "driver" )}}.AddComponent<WireNode>();
+		source.RegisterOutput( "Out", "float" );
+		source.TriggerOutput( "Out", 7f );
+		var go = {{ObjectCode( "forcer" )}};
+		var forcer = go.AddComponent<WireForcerComponent>();
+		source.WireConnect( go, "Out", "Length" );
+		go.Enabled = false;
+		go.Enabled = true;
+		source.TriggerOutput( "Out", 12f );
+		if ( forcer.Length != 12f ) return "lost driver";
+		go.GetComponent<WireNode>().DisconnectInput( "Length", true );
+		if ( source.GetOutput( "Out" ).connected.Count != 0 ) return "stale input";
+		return forcer.Length == 100f ? "ok" : "lost original length";
+		""" );
+	var target = ObjectCode( "receiver" );
+	var buttonObject = ObjectCode( "button" );
+	Check( "native inputs", $$"""
+		var button = {{buttonObject}}.AddComponent<WireButtonComponent>();
+		var gate = {{ObjectCode( "native" )}}.AddComponent<WireGateComponent>();
+		var receiver = {{target}}.AddComponent<WireForcerComponent>();
+		button.Pressed.Connections.Add( new SignalConnection { Target = gate.GameObject.GetComponent<WireGateInputA>(), Input = "SetA" } );
+		button.Pressed.Connections.Add( new SignalConnection { Target = gate.GameObject.GetComponent<WireGateInputB>(), Input = "SetB" } );
+		gate.Out.Connections.Add( new SignalConnection { Target = receiver, Input = "SetForce" } );
+		button.On = true;
+		button.Pressed.Emit( button, true );
+		var node = gate.GameObject.GetComponent<WireNode>();
+		return WireInput.Number( node.GetOutput( "Out" ).value ) == 2f ? "ok" : "expected 1 + 1";
+		""" );
+	await Task.Delay( 250, cancellationToken );
+	Check( "native output", $$"""
+		var force = {{target}}.GetComponent<WireForcerComponent>().Force;
+		{{buttonObject}}.GetComponent<WireButtonComponent>().On = false;
+		return force == 2f ? "ok" : $"expected 2, received {force}";
+		""" );
+	await Task.Delay( 250, cancellationToken );
+	Check( "native release", $$"""
+		var force = {{target}}.GetComponent<WireForcerComponent>().Force;
+		return force == 0f ? "ok" : $"expected 0, received {force}";
+		""" );
+	return new { GatesExercised = gates.Length, Failures = failures };
+}
+finally
+{
+	foreach ( var go in objects ) if ( go.IsValid() ) go.Destroy();
+}

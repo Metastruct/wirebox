@@ -134,6 +134,34 @@ try
 		var force = {{target}}.GetComponent<WireForcerComponent>().Force;
 		return force == 0f ? "ok" : $"expected 0, received {force}";
 		""" );
+	var camera = ObjectCode( "camera" );
+	var monitor = ObjectCode( "monitor" );
+	var screenObject = objects.Last();
+	Check( "camera link", $$"""
+		var camera = {{camera}};
+		var screen = {{monitor}};
+		camera.WorldPosition = Game.ActiveScene.Camera.WorldPosition + Vector3.Up * 500;
+		screen.WorldPosition = camera.WorldPosition + Vector3.Right * 50;
+		camera.AddComponent<Prop>().Model = Model.Load( "models/wirebox/katlatze/apc.vmdl" );
+		var source = camera.AddComponent<WireCameraComponent>();
+		var lens = source.GetSceneCamera();
+		if ( lens.Rotation.Forward.Dot( camera.WorldRotation.Up ) < 0.999f ) return "lens faces sideways";
+		if ( lens.Position.z <= camera.WorldPosition.z + camera.GetComponent<Prop>().Model.Bounds.Maxs.z ) return "lens inside housing";
+		var receiver = screen.AddComponent<WireCameraScreenComponent>();
+		screen.AddComponent<Prop>().Model = Model.Load( "models/wirebox/fasteroid/gate4x2.vmdl" );
+		camera.GetComponent<WireNode>().WireConnect( screen, "Self", "Camera" );
+		return receiver.CameraEntity == source ? "ok" : "camera not assigned";
+		""" );
+	await Task.Delay( 300, cancellationToken );
+	var display = screenObject.GetComponentInChildren<Sandbox.WorldPanel>()?.GetPanel()?.Children.FirstOrDefault();
+	if ( display?.Style.BackgroundImage is null ) failures.Add( "camera: no frame on display" );
+	Check( "camera disconnect", $$"""
+		var screen = {{monitor}};
+		screen.GetComponent<WireNode>().DisconnectInput( "Camera", true );
+		return screen.GetComponent<WireCameraScreenComponent>().CameraEntity.IsValid() ? "still linked" : "ok";
+		""" );
+	await Task.Delay( 100, cancellationToken );
+	if ( display?.Style.BackgroundImage is not null ) failures.Add( "camera: stale frame after disconnect" );
 	return new { GatesExercised = gates.Length, Failures = failures };
 }
 finally

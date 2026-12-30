@@ -16,6 +16,11 @@ fire places a loose prop. Hold **Snap** to use the toolgun grid.
 
 ### Wiring
 
+- **Wire Camera:** the lens faces away from its mounting surface. Place a
+  **Wire Camera Screen**, then select its **Camera** input and the camera's
+  **Self** output with Wiring. Alternatively, link their Camera ports in the
+  context menu. An unlinked screen reads **NO SIGNAL**. The screen updates
+  within 1,024 units; use the FPS and FOV inputs to adjust the feed.
 - **Context menu:** connect a Wire Button's **Pressed** output to **A** and **B**
   on an Add gate. Connect **Out** to a Digital Screen's **Value**. Pressing the
   button should display `2`, and releasing it should display `0`.
@@ -31,7 +36,7 @@ fire places a loose prop. Hold **Snap** to use the toolgun grid.
   to increment its value, or hold Run while using it to decrement.
 
 Native signals also expose Ranger distance, Speedometer speed, Weight Scale
-weight, Forcer controls, device lengths, and Weight.
+weight, Forcer controls, device lengths, Weight, Camera and Camera Screen.
 Gate A and B appear only when present. Gate Out sends numbers, booleans as
 0 or 1, and vector lengths. Native signals are sampled on physics ticks.
 

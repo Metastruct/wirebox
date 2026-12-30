@@ -329,3 +329,60 @@ public sealed class WireDigitalScreenTool : ToolMode, ICustomSettingsSheet
 		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Digital Screen" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );
 	}
 }
+
+[Title( "Wire Camera" )]
+[Icon( "videocam" )]
+[ClassName( "wire_camera" )]
+[Group( "Wirebox" )]
+public sealed class WireCameraTool : ToolMode, ICustomSettingsSheet
+{
+	const string DefaultModel = "models/wirebox/katlatze/apc.vmdl";
+	public override bool UseSnapGrid => true;
+	[Property, Title( "Model" )] public string ModelPath { get; set; } = DefaultModel;
+	[Property, Range( 10, 150 ), Title( "FOV" )] public float FOV { get; set; } = 90f;
+
+	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Camera", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
+	private WireSpawner mount = new();
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "camera" );
+	public override string ReloadAction => "Rotate 90°";
+	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
+	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, FOV ); ShootEffects( p ); }
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, float fov )
+	{
+		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
+		if ( !CanTarget( point ) || !point.IsValid() || !FireToolAction( input ) ) return;
+		var go = WireSpawner.CreateProp( "Wire Camera", modelPath, DefaultModel, turns, point, noWeld );
+		go.AddComponent<WireCameraComponent>().FOV = fov;
+		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Camera" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );
+	}
+}
+
+[Title( "Wire Camera Screen" )]
+[Icon( "monitor" )]
+[ClassName( "wire_camerascreen" )]
+[Group( "Wirebox" )]
+public sealed class WireCameraScreenTool : ToolMode, ICustomSettingsSheet
+{
+	const string DefaultModel = "models/wirebox/fasteroid/gate4x2.vmdl";
+	public override bool UseSnapGrid => true;
+	[Property, Title( "Model" )] public string ModelPath { get; set; } = DefaultModel;
+
+	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Camera Screen", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
+	private WireSpawner mount = new();
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "screen" );
+	public override string ReloadAction => "Rotate 90°";
+	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
+	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld ); ShootEffects( p ); }
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld )
+	{
+		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
+		if ( !CanTarget( point ) || !point.IsValid() || !FireToolAction( input ) ) return;
+		var go = WireSpawner.CreateProp( "Wire Camera Screen", modelPath, DefaultModel, turns, point, noWeld );
+		go.AddComponent<WireCameraScreenComponent>();
+		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Camera Screen" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );
+	}
+}

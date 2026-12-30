@@ -18,6 +18,8 @@
   "Metadata": {
     "_ParentPackageNote": "Swap ParentPackage between 'metastruct.sqbox' (Meta Construct) and 'facepunch.sandbox' (vanilla Sandbox).",
     "_ParentPackage_Sandbox": "facepunch.sandbox",
-    "ParentPackage": "metastruct.sqbox"
+    "ParentPackage": "metastruct.sqbox",
+    "WorkshopTags": [],
+    "WorkshopId": 3866254355
   }
 }

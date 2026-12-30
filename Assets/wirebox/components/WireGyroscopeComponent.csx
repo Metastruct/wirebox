@@ -5,6 +5,15 @@ public sealed class WireGyroscopeComponent : Component
 	[Sync, Property] public bool Out180 { get; set; } = false;
 	private WireNode wire;
 
+	[Property, Sync( SyncFlags.FromHost ), Hide, Order( 1 ), SignalOutput.Analog( Default = true )]
+	public SignalOutput Pitch { get; set; } = new();
+
+	[Property, Sync( SyncFlags.FromHost ), Hide, Order( 2 ), SignalOutput.Analog]
+	public SignalOutput Yaw { get; set; } = new();
+
+	[Property, Sync( SyncFlags.FromHost ), Hide, Order( 3 ), SignalOutput.Analog]
+	public SignalOutput Roll { get; set; } = new();
+
 	private float FormatAngle( float deg )
 	{
 		deg = Angles.NormalizeAngle( deg );
@@ -31,6 +40,13 @@ public sealed class WireGyroscopeComponent : Component
 		if ( !wire.IsValid() ) return;
 		var raw = WorldRotation.Angles();
 		var angle = new Angles( FormatAngle( raw.pitch ), FormatAngle( raw.yaw ), FormatAngle( raw.roll ) );
+		if ( Networking.IsHost )
+		{
+			Pitch.Emit( this, angle.pitch );
+			Yaw.Emit( this, angle.yaw );
+			Roll.Emit( this, angle.roll );
+		}
+
 		var outAng = wire.GetOutput( "Angle" );
 		if ( outAng is not null && outAng.value is Angles oldValue && oldValue.Equals( angle ) ) return;
 

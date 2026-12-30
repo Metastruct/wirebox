@@ -4,6 +4,15 @@ public sealed class WireGPSComponent : Component
 {
 	private WireNode wire;
 
+	[Property, Sync( SyncFlags.FromHost ), Hide, Order( 1 ), SignalOutput.Analog( Default = true )]
+	public SignalOutput X { get; set; } = new();
+
+	[Property, Sync( SyncFlags.FromHost ), Hide, Order( 2 ), SignalOutput.Analog]
+	public SignalOutput Y { get; set; } = new();
+
+	[Property, Sync( SyncFlags.FromHost ), Hide, Order( 3 ), SignalOutput.Analog]
+	public SignalOutput Z { get; set; } = new();
+
 	protected override void OnEnabled()
 	{
 		wire = GameObject.GetOrAddComponent<WireNode>();
@@ -17,12 +26,20 @@ public sealed class WireGPSComponent : Component
 	protected override void OnFixedUpdate()
 	{
 		if ( !wire.IsValid() ) return;
-		var outPos = wire.GetOutput( "Position" );
-		if ( outPos is not null && outPos.value is Vector3 oldValue && oldValue.Equals( WorldPosition ) ) return;
+		var pos = WorldPosition;
+		if ( Networking.IsHost )
+		{
+			X.Emit( this, pos.x );
+			Y.Emit( this, pos.y );
+			Z.Emit( this, pos.z );
+		}
 
-		wire.TriggerOutput( "X", WorldPosition.x );
-		wire.TriggerOutput( "Y", WorldPosition.y );
-		wire.TriggerOutput( "Z", WorldPosition.z );
-		wire.TriggerOutput( "Position", WorldPosition );
+		var outPos = wire.GetOutput( "Position" );
+		if ( outPos is not null && outPos.value is Vector3 oldValue && oldValue.Equals( pos ) ) return;
+
+		wire.TriggerOutput( "X", pos.x );
+		wire.TriggerOutput( "Y", pos.y );
+		wire.TriggerOutput( "Z", pos.z );
+		wire.TriggerOutput( "Position", pos );
 	}
 }

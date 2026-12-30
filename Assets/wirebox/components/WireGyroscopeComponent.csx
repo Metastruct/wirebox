@@ -2,7 +2,14 @@
 [ClassName( "ent_wiregyroscope" )]
 public sealed class WireGyroscopeComponent : Component
 {
+	[Sync, Property] public bool Out180 { get; set; } = false;
 	private WireNode wire;
+
+	private float FormatAngle( float deg )
+	{
+		deg = Angles.NormalizeAngle( deg );
+		return Out180 ? deg : (deg < 0f ? deg + 360f : deg);
+	}
 
 	protected override void OnEnabled()
 	{
@@ -15,14 +22,15 @@ public sealed class WireGyroscopeComponent : Component
 		wire.OverlayProvider = () =>
 		{
 			var a = WorldRotation.Angles();
-			return $"Gyroscope: P:{a.pitch:0.#} Y:{a.yaw:0.#} R:{a.roll:0.#}";
+			return $"Gyroscope: P:{FormatAngle( a.pitch ):0.#} Y:{FormatAngle( a.yaw ):0.#} R:{FormatAngle( a.roll ):0.#}";
 		};
 	}
 
 	protected override void OnFixedUpdate()
 	{
 		if ( !wire.IsValid() ) return;
-		var angle = WorldRotation.Angles();
+		var raw = WorldRotation.Angles();
+		var angle = new Angles( FormatAngle( raw.pitch ), FormatAngle( raw.yaw ), FormatAngle( raw.roll ) );
 		var outAng = wire.GetOutput( "Angle" );
 		if ( outAng is not null && outAng.value is Angles oldValue && oldValue.Equals( angle ) ) return;
 

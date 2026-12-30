@@ -12,6 +12,8 @@ public sealed class WireButtonComponent : Component, Component.IPressable
 
 	[Sync] public bool On { get; set; } = false;
 	[Sync, Property] public bool IsToggle { get; set; } = false;
+	[Sync, Property] public float ValueOn { get; set; } = 1f;
+	[Sync, Property] public float ValueOff { get; set; } = 0f;
 
 	private WireNode wire;
 	private Connection pressedConnection;
@@ -20,14 +22,17 @@ public sealed class WireButtonComponent : Component, Component.IPressable
 	{
 		wire = GameObject.GetOrAddComponent<WireNode>();
 		wire.RegisterOutput( "On", "bool" );
-		wire.OverlayProvider = () => $"Button ({(IsToggle ? "Toggle" : "Hold")}): {(On ? "ON" : "OFF")}";
+		wire.RegisterOutput( "Value", "float" );
+		wire.RegisterOutput( "Entity", "gameobject" );
+		wire.TriggerOutput( "Value", On ? ValueOn : ValueOff );
+		wire.OverlayProvider = () => $"Button ({(IsToggle ? "Toggle" : "Hold")}): {(On ? $"ON ({ValueOn:0.##})" : $"OFF ({ValueOff:0.##})")}";
 	}
 
 	protected override void OnUpdate()
 	{
 		if ( Connection.Local == pressedConnection && !Input.Down( "use" ) )
 		{
-			SetOn( false );
+			SetOn( false, null );
 			pressedConnection = null;
 		}
 	}
@@ -36,7 +41,7 @@ public sealed class WireButtonComponent : Component, Component.IPressable
 
 	bool IPressable.Press( IPressable.Event e )
 	{
-		SetOn( !On );
+		SetOn( !On, e.Source?.GameObject );
 		if ( !IsToggle ) pressedConnection = e.Source.Network.Owner;
 		return true;
 	}
@@ -45,13 +50,13 @@ public sealed class WireButtonComponent : Component, Component.IPressable
 	{
 		if ( !IsToggle )
 		{
-			SetOn( false );
+			SetOn( false, null );
 			pressedConnection = null;
 		}
 	}
 
 	[Rpc.Broadcast]
-	public void SetOn( bool on )
+	public void SetOn( bool on, GameObject presser = null )
 	{
 		On = on;
 		var renderer = GetComponent<ModelRenderer>();
@@ -64,6 +69,8 @@ public sealed class WireButtonComponent : Component, Component.IPressable
 		}
 		wire ??= GameObject.GetOrAddComponent<WireNode>();
 		wire.TriggerOutput( "On", On );
+		wire.TriggerOutput( "Value", On ? ValueOn : ValueOff );
+		if ( presser.IsValid() ) wire.TriggerOutput( "Entity", presser );
 		Sound.Play( On ? "flashlight-on" : "flashlight-off", WorldPosition );
 	}
 }

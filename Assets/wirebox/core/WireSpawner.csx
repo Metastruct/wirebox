@@ -98,7 +98,112 @@ public sealed class WireSpawner
 		};
 	}
 
-	public static void Settings( Panel body, ToolMode tool, string fallback, string selected, Action<string> pick )
+	/// <summary>
+	/// Per-tool model categories modeled after GMod Wiremod's ModelPlug lists.
+	/// Optional parent-game models (e.g. from sqbox or sandbox) are included only when mounted.
+	/// </summary>
+	public static Dictionary<string, string> ModelsForCategory( string category )
+	{
+		var raw = category switch
+		{
+			"button" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/button.vmdl"] = "Button",
+				["models/wirebox/katlatze/chip_square.vmdl"] = "Square",
+				["models/wirebox/fasteroid/gate2x2.vmdl"] = "2×2",
+				["models/props_citizen_tech/firetrap_buttonpad.vmdl"] = "Button Pad",
+			},
+			"gate" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/chip_rectangle.vmdl"] = "Chip",
+				["models/wirebox/katlatze/chip_square.vmdl"] = "Square",
+				["models/wirebox/katlatze/chip_rectangle_logo.vmdl"] = "Logo",
+				["models/wirebox/katlatze/constant_value.vmdl"] = "Value",
+				["models/wirebox/katlatze/e2.vmdl"] = "E2",
+				["models/wirebox/fasteroid/gate2x1.vmdl"] = "2×1",
+				["models/wirebox/fasteroid/gate2x2.vmdl"] = "2×2",
+				["models/wirebox/fasteroid/gate4x1.vmdl"] = "4×1",
+				["models/wirebox/fasteroid/gate4x2.vmdl"] = "4×2",
+			},
+			"sensor" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/chip_square.vmdl"] = "Square",
+				["models/wirebox/katlatze/chip_rectangle.vmdl"] = "Chip",
+				["models/wirebox/katlatze/chip_rectangle_logo.vmdl"] = "Logo",
+				["models/wirebox/katlatze/apc.vmdl"] = "Emitter",
+				["models/wirebox/fasteroid/gate2x1.vmdl"] = "2×1",
+				["models/wirebox/fasteroid/gate2x2.vmdl"] = "2×2",
+			},
+			"gyroscope" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/gyroscope.vmdl"] = "Gyro",
+				["models/wirebox/katlatze/chip_square.vmdl"] = "Square",
+				["models/wirebox/katlatze/chip_rectangle.vmdl"] = "Chip",
+			},
+			"forcer" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/apc.vmdl"] = "APC",
+				["models/wirebox/katlatze/chip_rectangle.vmdl"] = "Chip",
+				["models/wirebox/fasteroid/gate2x2.vmdl"] = "2×2",
+				["models/wirebox/fasteroid/gate4x2.vmdl"] = "4×2",
+			},
+			"weight" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/chip_square.vmdl"] = "Square",
+				["models/wirebox/katlatze/constant_value.vmdl"] = "Value",
+				["models/wirebox/fasteroid/gate2x2.vmdl"] = "2×2",
+				["models/wirebox/fasteroid/gate4x2.vmdl"] = "4×2",
+			},
+			"weightscale" => new Dictionary<string, string>
+			{
+				["models/wirebox/fasteroid/gate2x2.vmdl"] = "2×2",
+				["models/wirebox/fasteroid/gate4x2.vmdl"] = "4×2",
+				["models/wirebox/fasteroid/gate4x1.vmdl"] = "4×1",
+			},
+			"keyboard" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/e2.vmdl"] = "E2",
+				["models/wirebox/katlatze/chip_rectangle_logo.vmdl"] = "Logo",
+				["models/wirebox/fasteroid/gate4x2.vmdl"] = "4×2",
+				["models/props_spytech/control_room_console01.vmdl"] = "Console",
+			},
+			"lightbridge" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/lightbridge.vmdl"] = "Bridge",
+				["models/wirebox/katlatze/apc.vmdl"] = "Emitter",
+				["models/wirebox/fasteroid/gate4x1.vmdl"] = "4×1",
+			},
+			"screen" => new Dictionary<string, string>
+			{
+				["models/wirebox/fasteroid/gate4x2.vmdl"] = "4×2",
+				["models/wirebox/fasteroid/gate2x2.vmdl"] = "2×2",
+				["models/wirebox/fasteroid/gate4x1.vmdl"] = "4×1",
+				["models/wirebox/katlatze/chip_rectangle.vmdl"] = "Chip",
+				["models/props/cs_office/tv_plasma.vmdl"] = "Plasma TV",
+				["models/props_phx/sp_screen.vmdl"] = "Screen",
+				["models/television/flatscreen_tv.vmdl"] = "Flatscreen",
+				["models/others/monitor/monitor.vmdl"] = "Monitor",
+			},
+			"camera" => new Dictionary<string, string>
+			{
+				["models/wirebox/katlatze/apc.vmdl"] = "APC",
+				["models/wirebox/katlatze/gyroscope.vmdl"] = "Gyro",
+				["models/wirebox/katlatze/chip_square.vmdl"] = "Square",
+				["models/props_spytech/security_camera.vmdl"] = "Security Cam",
+			},
+			_ => Models().ToDictionary( kv => "models/wirebox/" + kv.Key + ".vmdl", kv => kv.Value ),
+		};
+
+		var available = new Dictionary<string, string>();
+		foreach ( var kv in raw )
+		{
+			if ( FileSystem.Mounted.FileExists( kv.Key + "_c" ) )
+				available[kv.Key] = kv.Value;
+		}
+		return available;
+	}
+
+	public static void Settings( Panel body, ToolMode tool, string fallback, string selected, Action<string> pick, string category = null )
 	{
 		var box = body.AddChild<Panel>();
 		box.Style.FlexDirection = FlexDirection.Column;
@@ -115,9 +220,9 @@ public sealed class WireSpawner
 		grid.Style.FlexWrap = Wrap.Wrap;
 		grid.Style.FlexShrink = 0;
 		var cells = new Dictionary<string, Panel>();
-		foreach ( var model in Models() )
+		foreach ( var model in ModelsForCategory( category ) )
 		{
-			var path = "models/wirebox/" + model.Key + ".vmdl";
+			var path = model.Key;
 			var title = model.Value;
 			var tile = grid.AddChild<Panel>();
 			cells[path] = tile;

@@ -10,22 +10,24 @@ public sealed class WireButtonTool : ToolMode, ICustomSettingsSheet
 	public override bool UseSnapGrid => true;
 	[Property, Title( "Model" )] public string ModelPath { get; set; } = DefaultModel;
 	[Property, Title( "Toggle Mode" )] public bool IsToggle { get; set; } = false;
+	[Property, Title( "Value On" )] public float ValueOn { get; set; } = 1f;
+	[Property, Title( "Value Off" )] public float ValueOff { get; set; } = 0f;
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Button", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "button" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
-	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, IsToggle ); ShootEffects( p ); }
+	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, IsToggle, ValueOn, ValueOff ); ShootEffects( p ); }
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, bool isToggle )
+	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, bool isToggle, float valueOn, float valueOff )
 	{
 		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
 		if ( !CanTarget( point ) || !point.IsValid() || !FireToolAction( input ) ) return;
 		var go = WireSpawner.CreateProp( "Wire Button", modelPath, DefaultModel, turns, point, noWeld );
 		var btn = go.AddComponent<WireButtonComponent>();
-		btn.IsToggle = isToggle;
+		btn.IsToggle = isToggle; btn.ValueOn = valueOn; btn.ValueOff = valueOff;
 		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Button" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );
 	}
 }
@@ -42,7 +44,7 @@ public sealed class WireGPSTool : ToolMode, ICustomSettingsSheet
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire GPS", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "sensor" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
 	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld ); ShootEffects( p ); }
@@ -67,21 +69,22 @@ public sealed class WireGyroscopeTool : ToolMode, ICustomSettingsSheet
 	const string DefaultModel = "models/wirebox/katlatze/gyroscope.vmdl";
 	public override bool UseSnapGrid => true;
 	[Property, Title( "Model" )] public string ModelPath { get; set; } = DefaultModel;
+	[Property, Title( "Output -180 to 180" )] public bool Out180 { get; set; } = false;
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Gyroscope", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "gyroscope" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
-	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld ); ShootEffects( p ); }
+	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, Out180 ); ShootEffects( p ); }
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld )
+	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, bool out180 )
 	{
 		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
 		if ( !CanTarget( point ) || !point.IsValid() || !FireToolAction( input ) ) return;
 		var go = WireSpawner.CreateProp( "Wire Gyroscope", modelPath, DefaultModel, turns, point, noWeld );
-		go.AddComponent<WireGyroscopeComponent>();
+		go.AddComponent<WireGyroscopeComponent>().Out180 = out180;
 		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Gyroscope" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );
 	}
 }
@@ -95,21 +98,22 @@ public sealed class WireSpeedometerTool : ToolMode, ICustomSettingsSheet
 	const string DefaultModel = "models/wirebox/katlatze/chip_square.vmdl";
 	public override bool UseSnapGrid => true;
 	[Property, Title( "Model" )] public string ModelPath { get; set; } = DefaultModel;
+	[Property, Title( "Local Space XYZ" )] public bool LocalSpace { get; set; } = false;
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Speedometer", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "sensor" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
-	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld ); ShootEffects( p ); }
+	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, LocalSpace ); ShootEffects( p ); }
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld )
+	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, bool localSpace )
 	{
 		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
 		if ( !CanTarget( point ) || !point.IsValid() || !FireToolAction( input ) ) return;
 		var go = WireSpawner.CreateProp( "Wire Speedometer", modelPath, DefaultModel, turns, point, noWeld );
-		go.AddComponent<WireSpeedometerComponent>();
+		go.AddComponent<WireSpeedometerComponent>().LocalSpace = localSpace;
 		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Speedometer" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );
 	}
 }
@@ -127,23 +131,24 @@ public sealed class WireRangerTool : ToolMode, ICustomSettingsSheet
 	[Property, Title( "Show Beam" )] public bool ShowBeam { get; set; } = true;
 	[Property, Title( "Hit World" )] public bool HitWorld { get; set; } = true;
 	[Property, Title( "Hit Water" )] public bool HitWater { get; set; } = false;
+	[Property, Title( "Hit Players" )] public bool HitPlayers { get; set; } = true;
 	[Property, Title( "Default Zero" )] public bool DefaultZero { get; set; } = true;
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Ranger", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "sensor" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
-	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, Length, ShowBeam, HitWorld, HitWater, DefaultZero ); ShootEffects( p ); }
+	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, Length, ShowBeam, HitWorld, HitWater, HitPlayers, DefaultZero ); ShootEffects( p ); }
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, float length, bool showBeam, bool hitWorld, bool hitWater, bool defaultZero )
+	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, float length, bool showBeam, bool hitWorld, bool hitWater, bool hitPlayers, bool defaultZero )
 	{
 		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
 		if ( !CanTarget( point ) || !point.IsValid() || !FireToolAction( input ) ) return;
 		var go = WireSpawner.CreateProp( "Wire Ranger", modelPath, DefaultModel, turns, point, noWeld );
 		var r = go.AddComponent<WireRangerComponent>();
-		r.Length = length; r.ShowBeam = showBeam; r.HitWorld = hitWorld; r.HitWater = hitWater; r.DefaultZero = defaultZero;
+		r.Length = length; r.ShowBeam = showBeam; r.HitWorld = hitWorld; r.HitWater = hitWater; r.HitPlayers = hitPlayers; r.DefaultZero = defaultZero;
 		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Ranger" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );
 	}
 }
@@ -158,24 +163,26 @@ public sealed class WireForcerTool : ToolMode, ICustomSettingsSheet
 	public override bool UseSnapGrid => true;
 	[Property, Title( "Model" )] public string ModelPath { get; set; } = DefaultModel;
 	[Property, Range( 10, 2048 ), Title( "Length" )] public float Length { get; set; } = 100;
+	[Property, Range( 0.1f, 100f ), Title( "Multiplier" )] public float Multiplier { get; set; } = 1f;
 	[Property, Title( "Show Beam" )] public bool ShowBeam { get; set; } = true;
 	[Property, Title( "Ignore Mass" )] public bool IgnoreMass { get; set; } = true;
+	[Property, Title( "Apply Reaction Force" )] public bool Reaction { get; set; } = false;
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Forcer", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "forcer" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
-	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, Length, ShowBeam, IgnoreMass ); ShootEffects( p ); }
+	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, Length, Multiplier, ShowBeam, IgnoreMass, Reaction ); ShootEffects( p ); }
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, float length, bool showBeam, bool ignoreMass )
+	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, float length, float multiplier, bool showBeam, bool ignoreMass, bool reaction )
 	{
 		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
 		if ( !CanTarget( point ) || !point.IsValid() || !FireToolAction( input ) ) return;
 		var go = WireSpawner.CreateProp( "Wire Forcer", modelPath, DefaultModel, turns, point, noWeld );
 		var f = go.AddComponent<WireForcerComponent>();
-		f.Length = length; f.ShowBeam = showBeam; f.IgnoreMass = ignoreMass;
+		f.Length = length; f.Multiplier = multiplier; f.ShowBeam = showBeam; f.IgnoreMass = ignoreMass; f.Reaction = reaction;
 		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Forcer" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );
 	}
 }
@@ -193,7 +200,7 @@ public sealed class WireWeightTool : ToolMode, ICustomSettingsSheet
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Weight", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "weight" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
 	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, Weight ); ShootEffects( p ); }
@@ -222,7 +229,7 @@ public sealed class WireWeightScaleTool : ToolMode, ICustomSettingsSheet
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Weight Scale", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "weightscale" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
 	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, Length ); ShootEffects( p ); }
@@ -250,7 +257,7 @@ public sealed class WireKeyboardTool : ToolMode, ICustomSettingsSheet
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Keyboard", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "keyboard" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
 	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld ); ShootEffects( p ); }
@@ -278,7 +285,7 @@ public sealed class WireLightBridgeTool : ToolMode, ICustomSettingsSheet
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Light Bridge", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "lightbridge" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
 	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld ); ShootEffects( p ); }
@@ -307,7 +314,7 @@ public sealed class WireDigitalScreenTool : ToolMode, ICustomSettingsSheet
 
 	protected override void OnStart() { base.OnStart(); RegisterAction( ToolInput.Primary, () => "Place Wire Digital Screen", () => Place( false ) ); RegisterAction( ToolInput.Secondary, () => "Place Unwelded", () => Place( true ) ); }
 	private WireSpawner mount = new();
-	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+	public void BuildSettingsSheet( Panel body ) => WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "screen" );
 	public override string ReloadAction => "Rotate 90°";
 	public override void OnControl() { base.OnControl(); mount.Preview( ModelPath, DefaultModel, TraceSelect() ); }
 	void Place( bool noWeld ) { var p = TraceSelect(); if ( !p.IsValid() ) return; SpawnHost( p, ModelPath, mount.Turns, noWeld, LabelPrefix ); ShootEffects( p ); }

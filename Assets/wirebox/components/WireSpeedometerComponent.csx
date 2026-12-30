@@ -2,6 +2,7 @@
 [ClassName( "ent_wirespeedometer" )]
 public sealed class WireSpeedometerComponent : Component
 {
+	[Sync, Property] public bool LocalSpace { get; set; } = false;
 	private WireNode wire;
 
 	[Property, Sync( SyncFlags.FromHost ), Hide, SignalOutput.Analog( Default = true )]
@@ -23,7 +24,7 @@ public sealed class WireSpeedometerComponent : Component
 		{
 			var rigid = GetComponent<Rigidbody>();
 			var speed = rigid.IsValid() ? rigid.Velocity.Length : 0f;
-			return $"Speedometer: {speed:0.#}";
+			return $"Speedometer{(LocalSpace ? " (Local)" : "")}: {speed:0.#}";
 		};
 	}
 
@@ -33,10 +34,11 @@ public sealed class WireSpeedometerComponent : Component
 		var rigid = GetComponent<Rigidbody>();
 		if ( !rigid.IsValid() ) return;
 
-		var vel = rigid.Velocity;
-		if ( Networking.IsHost ) Speed.Emit( this, vel.Length );
+		var rawVel = rigid.Velocity;
+		var vel = LocalSpace ? WorldRotation.Inverse * rawVel : rawVel;
+		if ( Networking.IsHost ) Speed.Emit( this, rawVel.Length );
 
-		wire.TriggerOutput( "Speed", vel.Length );
+		wire.TriggerOutput( "Speed", rawVel.Length );
 		wire.TriggerOutput( "X", vel.x );
 		wire.TriggerOutput( "Y", vel.y );
 		wire.TriggerOutput( "Z", vel.z );

@@ -82,7 +82,7 @@ public sealed class WireGateTool : ToolMode, ICustomSettingsSheet
 
 	public void BuildSettingsSheet( Panel body )
 	{
-		WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
+		WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "gate" );
 		var container = body.AddChild<Panel>();
 		container.Style.FlexDirection = FlexDirection.Column;
 		container.Style.Padding = 4;

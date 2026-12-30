@@ -5,8 +5,10 @@ public sealed class WireForcerComponent : Component
 	[Sync, Property] public float Length { get; set; } = 100;
 	[Sync, Property] public float Force { get; set; } = 0;
 	[Sync, Property] public float OffsetForce { get; set; } = 0;
+	[Sync, Property] public float Multiplier { get; set; } = 1f;
 	[Sync, Property] public bool ShowBeam { get; set; } = true;
 	[Sync, Property] public bool IgnoreMass { get; set; } = true;
+	[Sync, Property] public bool Reaction { get; set; } = false;
 
 	private WireNode wire;
 	private Vector3 beamStart;
@@ -27,7 +29,8 @@ public sealed class WireForcerComponent : Component
 		wire.RegisterInputFloat( "Length", v => Length = v, Length );
 		wire.RegisterInputFloat( "Force", v => Force = v, Force );
 		wire.RegisterInputFloat( "OffsetForce", v => OffsetForce = v, OffsetForce );
-		wire.OverlayProvider = () => $"Forcer (Force: {Force:0.#}, Length: {Length:0.#})";
+		wire.RegisterInputBool( "ShowBeam", v => ShowBeam = v, ShowBeam );
+		wire.OverlayProvider = () => $"Forcer (Force: {Force * Multiplier:0.#}, Length: {Length:0.#})";
 	}
 
 	protected override void OnFixedUpdate()
@@ -35,17 +38,20 @@ public sealed class WireForcerComponent : Component
 		var tr = DoTrace();
 		if ( tr.Hit && tr.Body.IsValid() )
 		{
+			var selfBody = Reaction ? GetComponent<Rigidbody>()?.PhysicsBody : null;
 			if ( Force != 0 )
 			{
-				var applied = WorldRotation.Up * Force;
+				var applied = WorldRotation.Up * (Force * Multiplier);
 				if ( IgnoreMass ) applied *= tr.Body.Mass;
 				tr.Body.ApplyForce( applied );
+				if ( selfBody.IsValid() ) selfBody.ApplyForce( -applied );
 			}
 			if ( OffsetForce != 0 )
 			{
-				var applied = WorldRotation.Up * OffsetForce;
+				var applied = WorldRotation.Up * (OffsetForce * Multiplier);
 				if ( IgnoreMass ) applied *= tr.Body.Mass;
 				tr.Body.ApplyForceAt( tr.HitPosition, applied );
+				if ( selfBody.IsValid() ) selfBody.ApplyForce( -applied );
 			}
 		}
 	}

@@ -1,97 +1,100 @@
-# Wiremod for S&box
+# Wirebox for s&box
 
-## Meta Construct addon
+Wirebox lets you build working circuits in s&box. You can put a speedometer
+on a car, rig up a security camera, or use a button to switch a light bridge
+on and off.
 
-Open `wirebox.sbproj` in the s&box editor. This checkout uses scripts under
-`Assets/wirebox` and the parent game's toolgun and signal system. The SandboxPlus
-installation instructions below describe the original fork only.
+Each device has **outputs** (what it sends) and **inputs** (what it responds
+to). A **gate** sits between devices and does something with the signal, like
+adding two numbers together.
 
-### Placing devices
+## Install from source
 
-Pick a thumbnail in the tool settings or enter a mounted `.vmdl` path with
-physics. The first tile is the tool's default. An unavailable model falls back
-to that default. Aim at the mounting surface and press **Reload** to rotate in
-90° steps. Primary fire welds to the surface, including the world. Secondary
-fire places a loose prop. Hold **Snap** to use the toolgun grid.
+1. Install s&box, then clone Wirebox:
 
-### Wiring
+   ```sh
+   git clone https://github.com/Metastruct/wirebox.git
+   ```
 
-- **Wire Camera:** the lens faces away from its mounting surface. Place a
-  **Wire Camera Screen**, then select its **Camera** input and the camera's
-  **Self** output with Wiring. Alternatively, link their Camera ports in the
-  context menu. An unlinked screen reads **NO SIGNAL**. The screen updates
-  within 1,024 units; use the FPS and FOV inputs to adjust the feed.
-- **Context menu:** connect a Wire Button's **Pressed** output to **A** and **B**
-  on an Add gate. Connect **Out** to a Digital Screen's **Value**. Pressing the
-  button should display `2`, and releasing it should display `0`.
-- **Wiring tool:** select the destination input first, then the source output.
-  Scroll or right-click to cycle ports. Reload cancels a selection or disconnects
-  the highlighted input. Use this tool for the full gate port list, vectors,
-  entity references and text. Avoid driving an input from both systems.
-- **Tool Menu** (default middle mouse) switches from Wiring to Wire Gates.
-  Hold **Run** while pressing it for Wire Debugger. Press Tool Menu in either
-  tool to return to Wiring.
-- **Wire Gates:** primary fire on an existing gate changes its type, keeping
-  matching Wirebox inputs. Hold Run to place a new gate instead. Use a Constant
-  to increment its value, or hold Run while using it to decrement.
+2. Choose your gamemode in [`wirebox.sbproj`](wirebox.sbproj):
+   - **Meta Construct:** leave `Metadata.ParentPackage` set to `metastruct.sqbox`.
+   - **Base Sandbox:** change that line to `"ParentPackage": "facepunch.sandbox"`.
+3. Open `wirebox.sbproj` in the s&box editor, load [`Assets/test.scene`](Assets/test.scene)
+   and press **Play**.
+4. Open the spawn menu and go to **Tools → Wirebox**.
 
-Native signals also expose Ranger distance, Speedometer speed, Weight Scale
-weight, Forcer controls, device lengths, Weight, Camera and Camera Screen.
-Gate A and B appear only when present. Gate Out sends numbers, booleans as
-0 or 1, and vector lengths. Native signals are sampled on physics ticks.
+Wirebox has been play-tested in Meta Construct. We've checked the base Sandbox
+APIs against the source, but haven't play-tested that gamemode yet.
 
-## Original SandboxPlus fork (historical)
+## Your first circuit: one button, two inputs
 
-Broken while we migrate from 2023's Entity system to the new Scene system, and adapt to the removal of what little official addon support existed before.
+Let's make a screen show `2` while you hold a button and `0` when you let go.
 
-For the old version using the Entity system, see [2023-entity-system](https://github.com/wiremod/wirebox/tree/2023-entity-system) branch.
+1. Place a **Wire Button** with **Toggle Mode** off, a **Wire Gate** set to
+   **Add**, and a **Wire Digital Screen**.
+2. Open the context menu. Connect **Pressed** on the button to **A** on the
+   gate. Connect **Pressed** again, this time to **B**.
+3. Connect **Out** on the gate to **Value** on the screen.
 
-
-Early WIP (as is S&box itself):
-
-- Wiring Tool is equivalent to G-Wiremod's non-Adv version, with basic Debugger and Gate spawning functionalities too
-- Outputs: Buttons, GPS, Gyroscope, Ranger, Speedometer, and a Wire Keyboard (effectively a Pod Controller with a builtin vehicle)
-- Inputs: Thrusters, Lights, Constraint Controllers, HardLight Bridge, Number Screen, RT Camera/Screen, Forcer
-- Gates: the basic arithmetic/logic/constant
-
-Message Nebual on Discord with any questions about contributing! See [todos](https://github.com/wiremod/wirebox/projects/1) for ideas.
-
-## Setup
-
-Wirebox is an addon intended to be used with on top of [SandboxPlus](https://github.com/Nebual/sandbox-plus), a fork of FP's Sandbox gamemode, modified to be more extendable for addons and have more critical tools and utilities.
-
-Still tbd how best to do addons as of the Scene system. For now:
-
-#### Windows
-```
-# in the root directory of your game project
-git submodule add https://github.com/wiremod/wirebox External\wirebox
-
-mklink /J Code\wirebox External\wirebox\Code\wirebox
-mklink /J Libraries\WireLib\Code External\wirebox\wirelib\Code
-mklink /J Assets\spawnlists\wirebox External\wirebox\Assets\spawnlists
-mklink /J Assets\entity\wirebox External\wirebox\Assets\entity\wirebox
-mklink /J Assets\materials\wirebox External\wirebox\Assets\materials\wirebox
-mklink /J Assets\models\wirebox External\wirebox\Assets\models\wirebox
-mklink /J Assets\particles\wirebox External\wirebox\Assets\particles\wirebox
-echo External/ >> .gitignore
-echo Code/wirebox/ >> .gitignore
-echo Assets/*/wirebox/ >> .gitignore
+```text
+                    ┌── A ┐
+Button · Pressed ───┤     ├── Add · Out ──▶ Screen · Value
+                    └── B ┘
 ```
 
-#### Linux
-Could use submodule + symlinks (which can be committed to git as symlinks)
+Hold the button. Both inputs receive `1`, so the gate sends `1 + 1 = 2` to
+the screen. Release it and both inputs go back to `0`.
 
+## When to use the Wiring tool
 
-## Developing
+The **context menu** is a good starting point for switches and numbers.
+Use **Wiring** when you need more gate inputs or want to send text, vectors
+or a reference to another device. Pick one wiring method per input.
 
-Often the base Sandbox gamemode isn't extendable enough; send PR's to enhance flexibility to [SandboxPlus](https://github.com/Nebual/sandbox-plus).
+With Wiring, **start at the receiving end**. Click the input you want to
+control, then click the output that should control it.
 
-Hotreloading is neat, and generally works well - limitations include:
-- seems a bit less reliable for non-host players, though often works
-- some Model properties don't reload, such as Prop breakability
-- occasionally a hotreload fails and you get error spam about prediction or identical sounding types not being compatible - just restart the map when that happens
+### Example: set up a security camera
 
-# Wirelib
+1. Mount a **Wire Camera** on a wall. The lens points away from the wall.
+2. Place a **Wire Camera Screen** where you want to watch the feed.
+3. With **Wiring**, click **Camera** on the screen, then **Self** on the camera.
+   If you're using the context menu, connect the two **Camera** ports instead.
 
-Wirelib is a separate Library addon, intended to be a lightweight set of interfaces (eg. `IWireInputEntity`) for wire-compatible third party addons to implement, without needing to depend on Wirebox directly. This is be used by the Stargate addon to implement optional Wire support, which would have no gameplay impact unless Wirebox was also enabled.
+The screen shows **NO SIGNAL** until it's connected. Use **FOV** on the camera
+to change how much you can see and **FPS** on the screen to set its refresh
+rate. The feed updates while you're within 1,024 units of the screen.
+
+## Controls
+
+| While using… | Control | What it does |
+| --- | --- | --- |
+| A placement tool | Left-click / right-click | Weld to the surface / place a loose prop |
+| A placement tool | Reload | Rotate the preview 90° |
+| A placement tool | Hold Snap | Align to the toolgun grid |
+| Wiring | Scroll or right-click | Cycle through ports |
+| Wiring | Reload | Cancel a selection, or disconnect the highlighted input if nothing is selected |
+| Wiring | Middle mouse | Switch to Wire Gate |
+| Wiring | Run + middle mouse | Switch to Wire Debugger |
+| Wire Gate or Wire Debugger | Middle mouse | Return to Wiring |
+| Wire Gate | Left-click an existing gate | Change its type and keep matching input connections |
+| Wire Gate | Run + left-click | Place a new gate on top of an existing one |
+| A Constant gate | Use / Run + Use | Increase / decrease the value by one |
+
+Middle mouse is the default **Tool Menu** binding.
+
+### Choosing a model
+
+Pick a thumbnail in the tool settings or enter a `.vmdl` path. The model
+must be available in your gamemode and have physics. Otherwise, Wirebox
+uses the tool's default model.
+
+## Troubleshooting
+
+- **Can't find Wirebox?** Check `Metadata.ParentPackage`, reopen the project
+  and look for `.csx` errors in the editor console.
+- **A circuit isn't responding?** Select **Wire Debugger** and click a device
+  to watch its inputs and outputs. Start at the button or sensor and follow
+  the signal until you find the first value that doesn't change.
+- **Tools stopped responding after a script edit?** If the console says
+  “The script closure is no longer current,” stop and restart Play.

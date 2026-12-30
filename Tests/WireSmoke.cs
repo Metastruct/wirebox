@@ -25,6 +25,33 @@ void Check( string name, string code )
 
 try
 {
+	Check( "placement", $$"""
+		var target = {{ObjectCode( "mount" )}};
+		var fallback = "models/wirebox/katlatze/button.vmdl";
+		var normals = new Vector3[] { Vector3.Up, Vector3.Down, Vector3.Right, new Vector3( 1, 0, 1 ).Normal, new Vector3( 1, 2, 0.2f ).Normal };
+		foreach ( var name in WireSpawner.Models().Keys )
+		{
+			var path = "models/wirebox/" + name + ".vmdl";
+			var model = WireSpawner.ResolveModel( path, fallback );
+			if ( model.IsError || model.Name != path ) return "missing model: " + path;
+			foreach ( var normal in normals )
+			{
+				var point = new ToolMode.SelectionPoint
+				{
+					GameObject = target,
+					LocalTransform = new Transform( Vector3.Zero, Rotation.LookAt( normal ) )
+				};
+				for ( int turn = 0; turn < 4; turn++ )
+				{
+					var tx = WireSpawner.Placement( model, point, turn );
+					if ( tx.Rotation.Up.Dot( normal ) < 0.9999f ) return "tilted: " + name;
+					var clearance = tx.Position.Dot( normal ) + model.PhysicsBounds.Mins.z;
+					if ( clearance < 0f || clearance > 0.1f ) return "bad clearance: " + name;
+				}
+			}
+		}
+		return "ok";
+		""" );
 	var gates = Run( "return string.Join(\",\", WireGateComponent.GetGates().Values.SelectMany(v => v));" ).Split( ',' );
 	foreach ( var name in gates )
 	{

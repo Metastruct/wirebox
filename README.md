@@ -6,6 +6,14 @@ Open `wirebox.sbproj` in the s&box editor. This checkout uses scripts under
 `Assets/wirebox` and the parent game's toolgun and signal system. The SandboxPlus
 installation instructions below describe the original fork only.
 
+### Placing devices
+
+Pick a thumbnail in the tool settings or enter a mounted `.vmdl` path with
+physics. The first tile is the tool's default. An unavailable model falls back
+to that default. Aim at the mounting surface and press **Reload** to rotate in
+90° steps. Primary fire welds to the surface, including the world. Secondary
+fire places a loose prop. Hold **Snap** to use the toolgun grid.
+
 ### Wiring
 
 - **Context menu:** connect a Wire Button's **Pressed** output to **A** and **B**

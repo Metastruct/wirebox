@@ -7,8 +7,10 @@ using Sandbox.UI;
 public sealed class WireGateTool : ToolMode, ICustomSettingsSheet
 {
 	const string DefaultModel = "models/wirebox/katlatze/chip_rectangle.vmdl";
+	private WireSpawner mount = new();
 	public override bool UseSnapGrid => true;
 	public override string MenuAction => "Return to Wiring";
+	public override string ReloadAction => "Rotate 90°";
 
 	[Property, Title( "Gate Type" )]
 	public string GateType { get; set; } = "Add";
@@ -31,19 +33,19 @@ public sealed class WireGateTool : ToolMode, ICustomSettingsSheet
 			return;
 		}
 		base.OnControl();
-		WireSpawner.DrawGhost( ModelPath, DefaultModel, TraceSelect() );
+		mount.Preview( ModelPath, DefaultModel, TraceSelect() );
 	}
 
 	void Place( bool noWeld )
 	{
 		var point = TraceSelect();
 		if ( !point.IsValid() ) return;
-		SpawnHost( point, ModelPath, point.WorldTransform(), noWeld, GateType, Input.Down( "run" ) );
+		SpawnHost( point, ModelPath, mount.Turns, noWeld, GateType, Input.Down( "run" ) );
 		ShootEffects( point );
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void SpawnHost( SelectionPoint point, string modelPath, Transform transform, bool noWeld, string gateType, bool forceNew )
+	public void SpawnHost( SelectionPoint point, string modelPath, int turns, bool noWeld, string gateType, bool forceNew )
 	{
 		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
 		if ( !CanTarget( point ) || !point.IsValid() ) return;
@@ -65,7 +67,7 @@ public sealed class WireGateTool : ToolMode, ICustomSettingsSheet
 		if ( !FireToolAction( input ) ) return;
 
 		var title = $"Wire Gate ({gateType})";
-		var go = WireSpawner.CreateProp( title, modelPath, DefaultModel, transform, point, noWeld );
+		var go = WireSpawner.CreateProp( title, modelPath, DefaultModel, turns, point, noWeld );
 		var gate = go.AddComponent<WireGateComponent>();
 		gate.GateType = gateType;
 
@@ -80,6 +82,7 @@ public sealed class WireGateTool : ToolMode, ICustomSettingsSheet
 
 	public void BuildSettingsSheet( Panel body )
 	{
+		WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path );
 		var container = body.AddChild<Panel>();
 		container.Style.FlexDirection = FlexDirection.Column;
 		container.Style.Padding = 4;

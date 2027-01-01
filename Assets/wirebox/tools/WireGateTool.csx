@@ -83,48 +83,55 @@ public sealed class WireGateTool : ToolMode, ICustomSettingsSheet
 	public void BuildSettingsSheet( Panel body )
 	{
 		WireSpawner.Settings( body, this, DefaultModel, ModelPath, path => ModelPath = path, "gate" );
-		var container = body.AddChild<Panel>();
-		container.Style.FlexDirection = FlexDirection.Column;
-		container.Style.Padding = 4;
 
+		var buttons = new Dictionary<string, Panel>();
 		foreach ( var category in WireGateComponent.GetGates() )
 		{
-			var header = container.AddChild<Label>();
-			header.Text = category.Key;
-			header.Style.FontSize = 13;
-			header.Style.FontWeight = 700;
-			header.Style.FontColor = Color.White.WithAlpha( 0.85f );
-			header.Style.MarginTop = 6;
-			header.Style.MarginBottom = 4;
+			var group = body.AddChild<Panel>( "sheet-group" );
+			var header = group.AddChild<Panel>( "header" );
+			var title = header.AddChild<Label>( "title" );
+			title.Text = category.Key;
 
-			var row = container.AddChild<Panel>();
-			row.Style.FlexDirection = FlexDirection.Row;
-			row.Style.FlexWrap = Wrap.Wrap;
+			var grid = group.AddChild<Panel>( "rows" );
+			grid.Style.Set( "display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px;" );
 
 			foreach ( var gate in category.Value )
 			{
 				var gateName = gate;
-				var btn = row.AddChild<Panel>();
-				btn.Style.PaddingLeft = 8;
-				btn.Style.PaddingRight = 8;
-				btn.Style.PaddingTop = 4;
-				btn.Style.PaddingBottom = 4;
-				btn.Style.MarginRight = 4;
-				btn.Style.MarginBottom = 4;
-				btn.Style.BorderTopLeftRadius = 4;
-				btn.Style.BorderTopRightRadius = 4;
-				btn.Style.BorderBottomLeftRadius = 4;
-				btn.Style.BorderBottomRightRadius = 4;
-				btn.Style.BackgroundColor = GateType == gateName ? Color.Cyan.WithAlpha( 0.35f ) : Color.White.WithAlpha( 0.08f );
+				var btn = grid.AddChild<Panel>();
+				buttons[gateName] = btn;
+				var isActive = GateType == gateName;
+				btn.SetClass( "selected", isActive );
+				btn.Style.Set(
+					"height: 30px; padding: 0 8px; border-radius: 4px; cursor: pointer; " +
+					"align-items: center; justify-content: center; " +
+					(isActive
+						? "background-color: #3273eb; border: 1px solid #3273eb;"
+						: "background-color: rgba(128, 128, 128, 0.14); border: 1px solid rgba(128, 128, 128, 0.24);")
+				);
 
 				var lbl = btn.AddChild<Label>();
 				lbl.Text = gateName;
-				lbl.Style.FontSize = 12;
-				lbl.Style.FontColor = Color.White;
+				lbl.Style.Set(
+					"font-size: 12px; font-weight: 600; pointer-events: none; " +
+					"text-overflow: ellipsis; white-space: nowrap; overflow: hidden; " +
+					(isActive ? "color: #ffffff;" : "")
+				);
 
 				btn.AddEventListener( "onclick", e =>
 				{
 					GateType = gateName;
+					foreach ( var kv in buttons )
+					{
+						var active = kv.Key == gateName;
+						kv.Value.SetClass( "selected", active );
+						kv.Value.Style.Set( active
+							? "background-color: #3273eb; border: 1px solid #3273eb;"
+							: "background-color: rgba(128, 128, 128, 0.14); border: 1px solid rgba(128, 128, 128, 0.24);" );
+						var childLabel = kv.Value.Children.OfType<Label>().FirstOrDefault();
+						if ( childLabel.IsValid() )
+							childLabel.Style.Set( active ? "color: #ffffff;" : "color: inherit;" );
+					}
 					e.StopPropagation();
 				} );
 			}

@@ -3,7 +3,7 @@
 [SignalOutput( Name = "Camera", Default = true )]
 public sealed class WireCameraComponent : Component
 {
-	[Sync, Property] public float FOV { get; set; } = 90f;
+	[Sync( SyncFlags.FromHost ), Property] public float FOV { get; set; } = 90f;
 	private WireNode wire;
 	private SceneCamera sceneCamera;
 
@@ -13,7 +13,7 @@ public sealed class WireCameraComponent : Component
 	protected override void OnEnabled()
 	{
 		wire = GameObject.GetOrAddComponent<WireNode>();
-		wire.RegisterInputFloat( "FOV", v => FOV = Math.Clamp( v, 10f, 150f ), FOV );
+		wire.RegisterInputFloat( "FOV", v => { if ( !IsProxy ) FOV = Math.Clamp( v, 10f, 150f ); }, FOV );
 		wire.RegisterOutput( "Self", "gameobject" );
 		wire.TriggerOutput( "Self", GameObject );
 		wire.OverlayProvider = () => $"Wire Camera ({FOV:0.#}°) • Connect Self to a Camera Screen";
@@ -30,16 +30,27 @@ public sealed class WireCameraComponent : Component
 		};
 
 		sceneCamera.FieldOfView = Math.Clamp( FOV, 10f, 150f );
-		// Local +Z points away from the mounting surface.
-		var model = GetComponent<Prop>()?.Model;
-		var lens = Vector3.Up * 2f;
-		if ( model is not null )
+		var model = GetComponent<Prop>()?.Model ?? GetComponent<ModelRenderer>()?.Model;
+		if ( model is not null && WireSpawner.IsMountPath( model.Name ) )
 		{
+			// Mounted Source 1 cameras (dav0r/camera, maxofs2d/camera, projector) face local +X.
 			var box = model.Bounds;
-			lens = new Vector3( box.Center.x, box.Center.y, box.Maxs.z + 0.5f );
+			var lens = new Vector3( box.Maxs.x + 0.5f, box.Center.y, box.Center.z );
+			sceneCamera.Position = WorldTransform.PointToWorld( lens );
+			sceneCamera.Rotation = WorldRotation;
 		}
-		sceneCamera.Position = WorldTransform.PointToWorld( lens );
-		sceneCamera.Rotation = WorldRotation * Rotation.FromPitch( -90f );
+		else
+		{
+			// Native Wirebox chips sit on local -Z, so local +Z points away from the mounting surface.
+			var lens = Vector3.Up * 2f;
+			if ( model is not null )
+			{
+				var box = model.Bounds;
+				lens = new Vector3( box.Center.x, box.Center.y, box.Maxs.z + 0.5f );
+			}
+			sceneCamera.Position = WorldTransform.PointToWorld( lens );
+			sceneCamera.Rotation = WorldRotation * Rotation.FromPitch( -90f );
+		}
 		return sceneCamera;
 	}
 }

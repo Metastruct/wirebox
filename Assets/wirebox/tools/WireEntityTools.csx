@@ -25,7 +25,47 @@ public sealed class WireButtonTool : ToolMode, ICustomSettingsSheet
 	{
 		var input = noWeld ? ToolInput.Secondary : ToolInput.Primary;
 		if ( !CanTarget( point ) || !point.IsValid() || !FireToolAction( input ) ) return;
-		var go = WireSpawner.CreateProp( "Wire Button", modelPath, DefaultModel, turns, point, noWeld );
+
+		// Match base ButtonTool: multi-part skinned buttons (like big_button) use
+		// SkinnedModelRenderer + BoxCollider + Rigidbody instead of Prop/ModelPhysics
+		// so the cap bone stays rigidly attached and animates cleanly.
+		var model = WireSpawner.ResolveModel( modelPath, DefaultModel );
+		GameObject go;
+		if ( model.Physics is not null && model.Physics.Parts.Count > 1 && model.BoneCount > 1 )
+		{
+			var transform = WireSpawner.Placement( model, point, turns );
+			go = new GameObject( false, "Wire Button" );
+			go.Tags.Add( "removable" );
+			go.Tags.Add( "solid" );
+			go.WorldTransform = transform;
+
+			var sk = go.AddComponent<SkinnedModelRenderer>();
+			sk.Model = model;
+			sk.CreateBoneObjects = true;
+
+			var col = go.AddComponent<BoxCollider>();
+			col.Center = model.PhysicsBounds.Center;
+			col.Scale = model.PhysicsBounds.Size;
+
+			go.AddComponent<Rigidbody>();
+
+			if ( !noWeld && point.GameObject.IsValid() )
+			{
+				var joint = go.AddComponent<FixedJoint>();
+				joint.Attachment = Joint.AttachmentMode.LocalFrames;
+				joint.LocalFrame2 = point.GetWeldFrame( transform );
+				joint.LocalFrame1 = new Transform();
+				joint.AngularFrequency = 0;
+				joint.LinearFrequency = 0;
+				joint.Body = point.GameObject;
+				joint.EnableCollision = false;
+			}
+		}
+		else
+		{
+			go = WireSpawner.CreateProp( "Wire Button", modelPath, DefaultModel, turns, point, noWeld );
+		}
+
 		var btn = go.AddComponent<WireButtonComponent>();
 		btn.IsToggle = isToggle; btn.ValueOn = valueOn; btn.ValueOff = valueOff;
 		ApplyPhysicsProperties( go ); SetOwner( go ); go.NetworkSpawn( true, null ); Track( go ); AddUndoObject( go, "Wire Button" ); CheckContraptionStats( point.GameObject ); FirePostToolAction( input );

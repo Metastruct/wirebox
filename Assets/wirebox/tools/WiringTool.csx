@@ -1,17 +1,48 @@
+using Sandbox.UI;
+
 [Title( "Wiring" )]
 [Icon( "cable" )]
 [ClassName( "wire_wiring" )]
 [Group( "Wirebox" )]
-public sealed class WiringTool : ToolMode
+public sealed class WiringTool : ToolMode, ICustomSettingsSheet
 {
-	[Property, Sync, Title( "Wire Color" )]
-	public Color WireColor { get; set; } = Color.Cyan;
+	[Hide, Sync]
+	public float Slack { get; set; } = 0.0f;
 
-	[Property, Sync, Range( 0.2f, 3f ), Step( 0.1f ), Title( "Wire Radius" )]
+	[Hide, Sync]
 	public float WireRadius { get; set; } = 0.6f;
 
+	[Hide, Sync]
+	public bool Rigid { get; set; } = false;
+
+	[Hide, Sync]
+	public Color WireColor { get; set; } = Color.Cyan;
+
+	[Hide]
+	public string MaterialPath { get; set; } = RopeLook.RopeMaterial;
+
+	[Property, Sync, Group( "Wire" ), Title( "Invisible Wire" ), Order( 200 )]
+	public bool InvisibleWire { get; set; } = false;
+
+	[Property, Group( "Wire" ), Title( "Preview Line" ), Order( 201 )]
+	public bool ShowPreview { get; set; } = true;
+
+	[Property, Group( "Wire" ), Title( "Port Overlay" ), Order( 202 )]
+	public bool ShowPortOverlay { get; set; } = true;
+
+	[Button( "Open Wire Gates" ), Group( "Wire" ), Order( 203 )]
+	public void OpenWireGates() => Toolgun?.SetToolMode( "wire_gate" );
+
+	[Button( "Open Wire Debugger" ), Group( "Wire" ), Order( 204 )]
+	public void OpenWireDebugger() => Toolgun?.SetToolMode( "wire_debugger" );
+
+	public override bool UseSnapGrid => true;
+
+	private GameObject ropeProxyGo;
+	private RopeTool ropeProxy;
+
 	private GameObject selectedInputEnt;
-	private Vector3 selectedInputPos;
+	private SelectionPoint selectedInputPoint;
 	private string selectedInputName;
 	private int inputPortIndex;
 	private int outputPortIndex;
@@ -29,6 +60,51 @@ public sealed class WiringTool : ToolMode
 	public override string ReloadAction => IsSelectingOutput() ? "Cancel" : "Disconnect Input";
 	public override string MenuAction => Input.Down( "run" ) ? "Wire Debugger" : "Wire Gates";
 
+	private RopeTool EnsureRopeProxy()
+	{
+		if ( ropeProxy.IsValid() ) return ropeProxy;
+
+		ropeProxyGo = new GameObject( false, "wire_rope_proxy" );
+		ropeProxyGo.NetworkMode = NetworkMode.Never;
+		ropeProxyGo.Flags |= GameObjectFlags.Hidden | GameObjectFlags.NotSaved;
+		ropeProxy = ropeProxyGo.AddComponent<RopeTool>( false );
+		ropeProxy.Slack = Slack;
+		ropeProxy.Radius = Math.Clamp( WireRadius, 0.5f, 5f );
+		ropeProxy.Rigid = Rigid;
+		ropeProxy.Tint = WireColor;
+		ropeProxy.MaterialPath = string.IsNullOrWhiteSpace( MaterialPath ) ? RopeLook.RopeMaterial : MaterialPath;
+		return ropeProxy;
+	}
+
+	private void SyncFromRopeProxy()
+	{
+		if ( !ropeProxy.IsValid() ) return;
+		Slack = ropeProxy.Slack;
+		WireRadius = ropeProxy.Radius;
+		Rigid = ropeProxy.Rigid;
+		WireColor = ropeProxy.Tint;
+		if ( !string.IsNullOrWhiteSpace( ropeProxy.MaterialPath ) )
+			MaterialPath = ropeProxy.MaterialPath;
+	}
+
+	public void BuildSettingsSheet( Panel body )
+	{
+		// Exact base-game RopeTool settings sheet (Slack, Radius, Rigid, Material with live 3D previews + Browse, Tint).
+		var proxy = EnsureRopeProxy();
+		var ropeSheet = body.AddChild<UISheet>();
+		ropeSheet.PropertyFilter = UISheet.PropertiesAndButtons;
+		ropeSheet.Target = proxy;
+
+		// Expanded with Wire-specific settings and shortcuts.
+		var wireProps = Game.TypeLibrary.GetSerializedObject( this )
+			.Where( p => UISheet.PropertiesAndButtons( p ) ).ToList();
+		if ( wireProps.Count > 0 )
+		{
+			var wireSheet = body.AddChild<UISheet>();
+			wireSheet.Target = wireProps;
+		}
+	}
+
 	protected override void OnStart()
 	{
 		base.OnStart();
@@ -37,8 +113,16 @@ public sealed class WiringTool : ToolMode
 		RegisterAction( ToolInput.Reload, () => ReloadAction, OnReload );
 	}
 
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		SyncFromRopeProxy();
+	}
+
 	public override void OnControl()
 	{
+		SyncFromRopeProxy();
+
 		if ( Input.Pressed( "ToolMenu" ) )
 		{
 			Toolgun.SetToolMode( Input.Down( "run" ) ? "wire_debugger" : "wire_gate" );
@@ -46,7 +130,14 @@ public sealed class WiringTool : ToolMode
 		}
 		var point = TraceSelect();
 		UpdateHoveredPorts( point );
-		DrawPortOverlay();
+		if ( ShowPreview && IsSelectingOutput() && selectedInputPoint.IsValid() && point.IsValid() )
+		{
+			DebugOverlay.Line( selectedInputPoint.WorldPosition(), point.WorldPosition(), WireColor.WithAlpha( 0.85f ) );
+		}
+		if ( ShowPortOverlay )
+		{
+			DrawPortOverlay();
+		}
 		base.OnControl();
 	}
 
@@ -56,9 +147,18 @@ public sealed class WiringTool : ToolMode
 		base.OnDisabled();
 	}
 
+	protected override void OnDestroy()
+	{
+		if ( ropeProxyGo.IsValid() ) ropeProxyGo.Destroy();
+		ropeProxyGo = null;
+		ropeProxy = null;
+		base.OnDestroy();
+	}
+
 	void ResetSelection()
 	{
 		selectedInputEnt = null;
+		selectedInputPoint = default;
 		selectedInputName = null;
 		inputPortIndex = 0;
 		outputPortIndex = 0;
@@ -155,7 +255,7 @@ public sealed class WiringTool : ToolMode
 
 			inputPortIndex = Math.Clamp( inputPortIndex, 0, names.Length - 1 );
 			selectedInputEnt = inComp.GameObject;
-			selectedInputPos = point.WorldPosition();
+			selectedInputPoint = point;
 			selectedInputName = names[inputPortIndex];
 			outputPortIndex = 0;
 			ShootEffects( point );
@@ -171,8 +271,10 @@ public sealed class WiringTool : ToolMode
 			outputPortIndex = Math.Clamp( outputPortIndex, 0, outNames.Length - 1 );
 			var outputName = outNames[outputPortIndex];
 			var outGo = outComp.GameObject;
+			var inPos = selectedInputPoint.IsValid() ? selectedInputPoint.WorldPosition() : selectedInputEnt.WorldPosition;
 
-			ConnectWireHost( selectedInputEnt, selectedInputPos, outGo, point.WorldPosition(), outputName, selectedInputName, WireColor, WireRadius );
+			SyncFromRopeProxy();
+			ConnectWireHost( selectedInputEnt, inPos, outGo, point.WorldPosition(), outputName, selectedInputName, WireColor, WireRadius, Slack, Rigid, MaterialPath, InvisibleWire );
 			ShootEffects( point );
 			ResetSelection();
 		}
@@ -216,7 +318,7 @@ public sealed class WiringTool : ToolMode
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	public void ConnectWireHost( GameObject inputGo, Vector3 inputPos, GameObject outputGo, Vector3 outputPos, string outputName, string inputName, Color color, float radius )
+	public void ConnectWireHost( GameObject inputGo, Vector3 inputPos, GameObject outputGo, Vector3 outputPos, string outputName, string inputName, Color color, float radius, float slack, bool rigid, string materialPath, bool invisible )
 	{
 		if ( !inputGo.IsValid() || !outputGo.IsValid() ) return;
 		if ( !CanTarget( inputGo ) || !CanTarget( outputGo ) ) return;
@@ -225,16 +327,28 @@ public sealed class WiringTool : ToolMode
 		if ( !inComp.IsValid() || !outComp.IsValid() ) return;
 		if ( string.IsNullOrEmpty( inputName ) || string.IsNullOrEmpty( outputName ) ) return;
 		if ( inComp.GetInput( inputName ) is null || outComp.GetOutput( outputName ) is null ) return;
-		if ( !float.IsFinite( radius ) ) return;
-		radius = Math.Clamp( radius, 0.2f, 3f );
+		if ( !float.IsFinite( radius ) || !float.IsFinite( slack ) ) return;
+
+		radius = Math.Clamp( radius, 0.2f, 5f );
+		slack = Math.Clamp( slack, -500f, 500f );
 
 		outComp.WireConnect( inputGo, outputName, inputName );
 
-		var cable = WireCable.Create( inputGo, inputPos, outputGo, outputPos, color, radius );
-		if ( cable is not null && inComp.inputs.TryGetValue( inputName, out var wireInput ) )
+		if ( inComp.inputs.TryGetValue( inputName, out var wireInput ) )
 		{
 			wireInput.AttachRope?.Destroy();
-			wireInput.AttachRope = cable;
+			wireInput.AttachRope = null;
+
+			if ( !invisible )
+			{
+				var cable = WireCable.Create( inputGo, inputPos, outputGo, outputPos, color, radius, materialPath, slack, rigid );
+				if ( cable is not null )
+				{
+					SetOwner( cable.EndPoint, cable.StartPoint );
+					Track( cable.StartPoint, cable.EndPoint );
+					wireInput.AttachRope = cable;
+				}
+			}
 		}
 	}
 

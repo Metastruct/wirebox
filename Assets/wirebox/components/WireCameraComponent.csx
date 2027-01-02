@@ -31,9 +31,14 @@ public sealed class WireCameraComponent : Component
 
 		sceneCamera.FieldOfView = Math.Clamp( FOV, 10f, 150f );
 		var model = GetComponent<Prop>()?.Model ?? GetComponent<ModelRenderer>()?.Model;
-		if ( model is not null && WireSpawner.IsMountPath( model.Name ) )
+		var forwardLens = model is not null && (
+			WireSpawner.IsMountPath( model.Name ) ||
+			model.Name.Equals( "entities/camera/model/camera_entity.vmdl", StringComparison.OrdinalIgnoreCase ) ||
+			model.Name.Equals( "models/sbox/office/studio_light_projector/studio_light_projector.vmdl", StringComparison.OrdinalIgnoreCase )
+		);
+		if ( forwardLens )
 		{
-			// Mounted Source 1 cameras (dav0r/camera, maxofs2d/camera, projector) face local +X.
+			// Mounted Source 1 cameras and base s&box camera/projector props face local +X.
 			var box = model.Bounds;
 			var lens = new Vector3( box.Maxs.x + 0.5f, box.Center.y, box.Center.z );
 			sceneCamera.Position = WorldTransform.PointToWorld( lens );
